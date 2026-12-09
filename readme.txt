@@ -2,18 +2,18 @@
 Contributors: saeidksr
 Tags: woocommerce, gift card, gifticard
 Requires at least: 5.2
-Tested up to: 6.9
-Requires PHP: 7.0
+Tested up to: 7.2
+Requires PHP: 7.4
 WC requires at least: 5.0
-WC tested up to: 10.4.3
-Stable tag: 1.2.9
+WC tested up to: 11.3.1
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Seamlessly integrate WooCommerce with Gift-i-Card service to automate gift card ordering, real-time status tracking, and instant customer delivery.
 
 == Description ==
-Gift-i-Card seamlessly connects WooCommerce with the Gifticard.pro service, enabling global gift card sales and automated fulfillment.
+Gift-i-Card seamlessly connects WooCommerce with the Gifticard.ir service, enabling global gift card sales and automated fulfillment.
 
 **Main Features and Operations:**
 - **Support for Simple and Variable WooCommerce Products:**
@@ -64,11 +64,14 @@ Gift-i-Card seamlessly connects WooCommerce with the Gifticard.pro service, enab
 
 **Compatibility:**
 - Fully compatible with both HPOS (High-Performance Order Storage) and the legacy WooCommerce order storage system
+- Compatible with WooCommerce Cart & Checkout Blocks (Store API)
+- Base URL must include `/v1` (example: `https://api.gifticard.ir/v1`). See [API docs](https://gifticard.ir/api) and [plugin docs](https://gifticard.ir/plugin).
 
 == Installation ==
 **Setup Requirements:**
 - To start using the plugin, you need to enter your `base_url`, `consumer_key`, and `consumer_secret` in the plugin settings.
-- For production, get your credentials from [gifticard.pro](https://gifticard.pro) (international users) or [gifticard.ir](https://gifticard.ir) (Persian users).
+- Base URL example: `https://api.gifticard.ir/v1` (sandbox equivalent also ends with `/v1`).
+- For production, get your credentials from [gifticard.ir](https://gifticard.ir). API docs: [gifticard.ir/api](https://gifticard.ir/api). Plugin docs: [gifticard.ir/plugin](https://gifticard.ir/plugin).
 - You can also obtain a Sandbox token for testing and development.
 
 1. Upload the plugin files to the `/wp-content/plugins/gift-i-card` directory, or install the plugin through the WordPress plugins screen directly.
@@ -77,6 +80,17 @@ Gift-i-Card seamlessly connects WooCommerce with the Gifticard.pro service, enab
 4. Map your WooCommerce products to Gift-i-Card variants as needed.
 
 == Changelog ==
+= 1.3.0 =
+* Compatible with Gifticard API 1.6.x (`expiration_time`, catalog visibility, error codes)
+* Fixed HPOS support for processing-order cron (`wc_get_orders` + order meta CRUD)
+* Added WooCommerce Block Checkout / Store API hook and declared `cart_checkout_blocks` compatibility
+* Improved API client: URL join, 30s timeout, 401 refresh+retry, 429 exponential backoff, GET-only cache busting
+* Fixed webhook JSON handling (no whole-body sanitize), secret path, and redeem_data field aliases
+* Stock sync maps 404 / missing variants to Deleted/Not Available; respects rate limits in batch sync
+* Normalized Base URL validation (ensure `/v1`, warn on legacy `/wp-json`)
+* Updated compatibility: WordPress 7.2, WooCommerce 11.3.1, Requires PHP 7.4
+* Manual test checklist: token/status, catalog sync, buy→confirm→retrieve, webhook, HPOS cron, Block Checkout, 401/429, hidden product sync
+
 = 1.2.9 =
 * Fixed issue with applying profit margin to selling price calculation
 * Fixed manual sync counting issue in settings - now correctly counts simple products and product variations

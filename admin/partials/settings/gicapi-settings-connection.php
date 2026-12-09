@@ -19,7 +19,9 @@ $consumer_secret = get_option('gicapi_consumer_secret');
                 <p class="description">
                     <?php esc_html_e('API root including /v1. Example: https://api.gifticard.ir/v1 (or your sandbox equivalent). Do not use /wp-json or paths without /v1.', 'gift-i-card'); ?>
                     <br>
-                    <a href="https://gifticard.ir/developer" target="_blank" rel="noopener noreferrer"><?php esc_html_e('API documentation (gifticard.ir/developer)', 'gift-i-card'); ?></a>
+                    <a href="https://gifticard.ir/api" target="_blank" rel="noopener noreferrer"><?php esc_html_e('API documentation (gifticard.ir/api)', 'gift-i-card'); ?></a>
+                    |
+                    <a href="https://gifticard.ir/plugin" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Plugin documentation (gifticard.ir/plugin)', 'gift-i-card'); ?></a>
                 </p>
             </td>
         </tr>

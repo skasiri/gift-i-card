@@ -76,13 +76,16 @@ Gift-i-Card integrates WooCommerce with the Gifticard.ir service for internation
 ### Compatibility
 
 - Fully compatible with both HPOS (High-Performance Order Storage) and the legacy WooCommerce order storage system
-- Tested up to WordPress 6.9
-- Tested up to WooCommerce 10.4.3
+- Compatible with WooCommerce Cart & Checkout Blocks (Store API)
+- Tested up to WordPress 7.2
+- Tested up to WooCommerce 11.3.1
+- Requires PHP 7.4+
 
 ## Setup Requirements
 
 - To start using the plugin, you need to enter your `base_url`, `consumer_key`, and `consumer_secret` in the plugin settings.
-- For production, get your credentials from [gifticard.ir](https://gifticard.ir).
+- Base URL must include `/v1`, for example `https://api.gifticard.ir/v1`.
+- For production, get your credentials from [gifticard.ir](https://gifticard.ir). API docs: [gifticard.ir/api](https://gifticard.ir/api). Plugin docs: [gifticard.ir/plugin](https://gifticard.ir/plugin).
 - You can also obtain a Sandbox token for testing and development.
 
 ## Installation
@@ -93,6 +96,17 @@ Gift-i-Card integrates WooCommerce with the Gifticard.ir service for internation
 4. Map your WooCommerce products to Gift-i-Card variants as needed.
 
 ## Changelog
+
+### 1.3.0
+
+- Compatible with Gifticard API 1.6.x (`expiration_time`, catalog visibility, error codes)
+- Fixed HPOS support for processing-order cron (`wc_get_orders` + order meta CRUD)
+- Added WooCommerce Block Checkout / Store API hook and declared `cart_checkout_blocks` compatibility
+- Improved API client: URL join, 30s timeout, 401 refresh+retry, 429 exponential backoff, GET-only cache busting
+- Fixed webhook JSON handling (no whole-body sanitize), secret path, and redeem_data field aliases
+- Stock sync maps 404 / missing variants to Deleted/Not Available; respects rate limits in batch sync
+- Normalized Base URL validation (ensure `/v1`, warn on legacy `/wp-json`)
+- Updated compatibility: WordPress 7.2, WooCommerce 11.3.1, Requires PHP 7.4
 
 ### 1.2.9
 
@@ -148,6 +162,8 @@ Gift-i-Card integrates WooCommerce with the Gifticard.ir service for internation
 ## Links
 
 - [Gifticard](https://gifticard.ir)
+- [API documentation](https://gifticard.ir/api)
+- [Plugin documentation](https://gifticard.ir/plugin)
 
 ## License
 

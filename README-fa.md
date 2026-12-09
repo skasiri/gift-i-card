@@ -74,13 +74,16 @@
 ### سازگاری
 
 - کاملاً سازگار با HPOS (سیستم ذخیره سفارش با عملکرد بالا) و سیستم قدیمی ذخیره سفارش ووکامرس
-- تست شده تا وردپرس ۶.۹
-- تست شده تا ووکامرس ۱۰.۴.۳
+- سازگار با Checkout Blocks / Store API ووکامرس
+- تست شده تا وردپرس ۷.۲
+- تست شده تا ووکامرس ۱۱.۳.۱
+- حداقل PHP: ۷.۴
 
 ## پیش‌نیازهای راه‌اندازی
 
 - برای شروع استفاده از افزونه، باید `base_url`، `consumer_key` و `consumer_secret` خود را در تنظیمات افزونه وارد کنید.
-- برای محیط اصلی، اطلاعات خود را از [gifticard.ir](https://gifticard.ir) دریافت کنید.
+- Base URL باید شامل `/v1` باشد؛ مثال: `https://api.gifticard.ir/v1`.
+- برای محیط اصلی، اطلاعات خود را از [gifticard.ir](https://gifticard.ir) دریافت کنید. مستندات وب‌سرویس: [gifticard.ir/api](https://gifticard.ir/api). مستندات افزونه: [gifticard.ir/plugin](https://gifticard.ir/plugin).
 - همچنین می‌توانید توکن Sandbox برای تست و توسعه دریافت کنید.
 
 ## نصب
@@ -91,6 +94,16 @@
 4. محصولات ووکامرس خود را به واریانت‌های گیفتی کارت مپ کنید.
 
 ## تغییرات
+
+### ۱.۳.۰
+
+- سازگاری با Gifticard API 1.6.x (`expiration_time`، حذف محصول از وب‌سرویس، کدهای خطا)
+- رفع پشتیبانی HPOS برای کرون سفارش‌های در حال پردازش
+- افزودن هوک Checkout Blocks / Store API و اعلام سازگاری `cart_checkout_blocks`
+- بهبود کلاینت API: join صحیح URL، timeout ۳۰ثانیه، retry روی ۴۰۱ و backoff روی ۴۲۹
+- رفع webhook (بدون sanitize کل JSON)، aliasهای redeem_data و نرمال‌سازی Base URL به `/v1`
+- سینک موجودی: ۴۰۴/واریانت گم‌شده → وضعیت Deleted/Not Available + رعایت rate limit
+- بروزرسانی سازگاری: وردپرس ۷.۲، ووکامرس ۱۱.۳.۱، PHP ۷.۴
 
 ### ۱.۲.۹
 
@@ -146,6 +159,8 @@
 ## لینک‌ها
 
 - [گیفتی کارت](https://gifticard.ir)
+- [مستندات وب‌سرویس](https://gifticard.ir/api)
+- [مستندات افزونه](https://gifticard.ir/plugin)
 
 ## مجوز
 
