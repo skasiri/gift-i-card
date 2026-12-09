@@ -238,9 +238,14 @@ class GICAPI_Product_Sync
             $api_response = $api_result;
         } else {
             $api_response = $this->api->get_variants($parent_sku);
-            if (!$api_response) {
-                return false;
-            }
+        }
+
+        if (is_array($api_response) && !empty($api_response['_gicapi_not_found'])) {
+            return false;
+        }
+
+        if ($api_response === false || (is_array($api_response) && empty($api_response))) {
+            return false;
         }
 
         // Find the specific variant in the response
@@ -343,15 +348,31 @@ class GICAPI_Product_Sync
             $api_response = $api_result;
         } else {
             $api_response = $this->api->get_variants($parent_sku);
-            if (!$api_response) {
-                return false;
+        }
+
+        // Explicit not-found marker from batch cache, or HTTP 404.
+        if (is_array($api_response) && !empty($api_response['_gicapi_not_found'])) {
+            return 'deleted';
+        }
+
+        if ($api_response === false) {
+            $code = $this->api->get_last_response_code();
+            if ((int) $code === 404) {
+                return 'deleted';
             }
+            return false;
+        }
+
+        // Empty successful response (product removed from webservice catalog).
+        if (is_array($api_response) && empty($api_response)) {
+            return 'deleted';
         }
 
         // Find the specific variant in the response
         $variant_status = $this->find_variant_status_in_response($api_response, $variant_sku);
         if ($variant_status === false) {
-            return false;
+            // Variant missing from an otherwise successful list → treat as deleted/unavailable.
+            return 'deleted';
         }
 
         return $variant_status;
@@ -887,11 +908,18 @@ class GICAPI_Product_Sync
         }
         $unique_skus = array_unique($all_skus);
 
-        // Get API results for SKUs in this batch
+        // Get API results for product SKUs in this batch (keyed by parent product SKU).
         $api = GICAPI_API::get_instance();
         $sku_api_results = array();
         foreach ($unique_skus as $sku) {
-            $sku_api_results[$sku] = $api->get_variants($sku);
+            $response = $api->get_variants($sku);
+            if ($response === false && (int) $api->get_last_response_code() === 404) {
+                $sku_api_results[$sku] = array('_gicapi_not_found' => true);
+            } else {
+                $sku_api_results[$sku] = $response;
+            }
+            // Small delay between catalog requests to respect rate limits.
+            usleep(200000); // 0.2 seconds
         }
 
         $results = array(
@@ -923,12 +951,13 @@ class GICAPI_Product_Sync
                 foreach ($children as $variation_id) {
                     $variant_sku = $gicapi_order->get_mapped_variant_sku($product_id, $variation_id);
                     if ($variant_sku) {
-                        $api_result = isset($sku_api_results[$variant_sku]) ? $sku_api_results[$variant_sku] : null;
+                        $parent_sku = $this->get_parent_sku_from_variant_sku($variant_sku, $product_id, $variation_id);
+                        $api_result = ($parent_sku && isset($sku_api_results[$parent_sku])) ? $sku_api_results[$parent_sku] : null;
                         $result = $this->sync_single_product_with_api_result($product_id, $variation_id, $api_result);
                         if ($result === 'success') {
                             $results['successful_syncs']++;
                         } elseif ($result === 'missing_variant') {
-                            // Don't count missing variants as failures
+                            // Deleted/unavailable applied via status mapping; not a hard failure.
                         } else {
                             $results['failed_syncs']++;
                             $results['errors'][] = array(
@@ -944,7 +973,8 @@ class GICAPI_Product_Sync
                 // Handle simple products
                 $variant_sku = $gicapi_order->get_mapped_variant_sku($product_id, 0);
                 if ($variant_sku) {
-                    $api_result = isset($sku_api_results[$variant_sku]) ? $sku_api_results[$variant_sku] : null;
+                    $parent_sku = $this->get_parent_sku_from_variant_sku($variant_sku, $product_id, 0);
+                    $api_result = ($parent_sku && isset($sku_api_results[$parent_sku])) ? $sku_api_results[$parent_sku] : null;
                     $result = $this->sync_single_product_with_api_result($product_id, 0, $api_result);
                     if ($result === 'success') {
                         $results['successful_syncs']++;
@@ -979,7 +1009,7 @@ class GICAPI_Product_Sync
     /**
      * Reset batch progress tracking
      */
-    private function reset_batch_progress()
+    public function reset_batch_progress()
     {
         $progress = array(
             'processed' => 0,
@@ -1068,16 +1098,16 @@ class GICAPI_Product_Sync
             $result = $this->sync_product_status($product_id, $variation_id);
         }
 
-        // Check if the failure is due to missing variant in API
         if (!$result['success']) {
-            // Check for specific missing variant error
-            if (strpos($result['error'], 'Variant SKU not found in API response') !== false) {
-                return 'missing_variant';
+            $error = isset($result['error']) ? $result['error'] : '';
+            // Network / rate-limit / auth failures remain hard failures.
+            if (
+                strpos($error, 'Failed to get Gift-i-Card product status') !== false
+                || strpos($error, 'Failed to get variant price from API') !== false
+            ) {
+                return 'failed';
             }
-            // Check for general API failure that could be due to missing variant
-            if (strpos($result['error'], 'Failed to get Gift-i-Card product status') !== false) {
-                // This could be due to missing variant, but we need to be more specific
-                // For now, let's treat it as a missing variant since the detailed logs show it's missing
+            if (strpos($error, 'Variant SKU not found') !== false) {
                 return 'missing_variant';
             }
         }

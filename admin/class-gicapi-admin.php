@@ -212,7 +212,7 @@ class GICAPI_Admin
 
     public function add_plugin_admin_menu()
     {
-        $api = new GICAPI_API();
+        $api = GICAPI_API::get_instance();
         $response = $api->get_balance();
         $is_connected = ($response && isset($response['success']) && $response['success']);
 
@@ -267,7 +267,7 @@ class GICAPI_Admin
             return;
         }
 
-        $api = new GICAPI_API();
+        $api = GICAPI_API::get_instance();
         $response = $api->get_balance();
         // echo 'response: ' . json_encode($response);
         $is_connected = ($response && isset($response['currency']) && $response['currency']);
@@ -439,7 +439,43 @@ class GICAPI_Admin
 
     public function sanitize_base_url($url)
     {
-        $url = trim($url);
+        $url = trim((string) $url);
+        $url = esc_url_raw($url);
+        $url = rtrim($url, '/');
+
+        if ($url === '') {
+            return '';
+        }
+
+        $notices = array();
+
+        // Legacy WordPress REST prefix is intentionally 404 on the Gifticard API.
+        if (stripos($url, '/wp-json') !== false) {
+            $url = preg_replace('#/wp-json(?:/api)?#i', '', $url);
+            $url = rtrim($url, '/');
+            $notices[] = __('Removed legacy /wp-json path from Base URL. Gifticard API uses /v1 directly.', 'gift-i-card');
+        }
+
+        // Normalize older /api/v1 mounts to /v1.
+        if (preg_match('#/api/v1$#i', $url)) {
+            $url = preg_replace('#/api/v1$#i', '/v1', $url);
+            $notices[] = __('Normalized Base URL from /api/v1 to /v1.', 'gift-i-card');
+        }
+
+        if (!preg_match('#/v1$#i', $url)) {
+            $url = $url . '/v1';
+            $notices[] = __('Appended /v1 to Base URL. Example: https://api.gifticard.ir/v1', 'gift-i-card');
+        }
+
+        foreach ($notices as $notice) {
+            add_settings_error(
+                'gicapi_base_url',
+                'gicapi_base_url_normalized',
+                $notice,
+                'updated'
+            );
+        }
+
         return rtrim($url, '/');
     }
 

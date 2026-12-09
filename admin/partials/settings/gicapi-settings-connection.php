@@ -15,8 +15,12 @@ $consumer_secret = get_option('gicapi_consumer_secret');
                 <label for="gicapi_base_url"><?php esc_html_e('Base URL', 'gift-i-card'); ?></label>
             </th>
             <td>
-                <input type="url" name="gicapi_base_url" id="gicapi_base_url" value="<?php echo esc_attr($base_url); ?>" class="regular-text" required>
-                <p class="description"><?php esc_html_e('The base URL of the gift-i-card service API', 'gift-i-card'); ?></p>
+                <input type="url" name="gicapi_base_url" id="gicapi_base_url" value="<?php echo esc_attr($base_url); ?>" class="regular-text" required placeholder="https://api.gifticard.ir/v1">
+                <p class="description">
+                    <?php esc_html_e('API root including /v1. Example: https://api.gifticard.ir/v1 (or your sandbox equivalent). Do not use /wp-json or paths without /v1.', 'gift-i-card'); ?>
+                    <br>
+                    <a href="https://gifticard.ir/developer" target="_blank" rel="noopener noreferrer"><?php esc_html_e('API documentation (gifticard.ir/developer)', 'gift-i-card'); ?></a>
+                </p>
             </td>
         </tr>
 
@@ -41,7 +45,7 @@ $consumer_secret = get_option('gicapi_consumer_secret');
         </tr>
     </table>
 
-    <?php if (isset($base_url) && isset($consumer_key) && isset($consumer_secret)) : ?>
+    <?php if (!empty($base_url) && !empty($consumer_key) && !empty($consumer_secret)) : ?>
         <table class="form-table">
             <tr>
                 <th scope="row"><?php esc_html_e('Refresh Token', 'gift-i-card'); ?></th>

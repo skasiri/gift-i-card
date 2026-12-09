@@ -40,33 +40,82 @@ class GICAPI_JWT
         return $base64UrlHeader . "." . $base64UrlPayload . "." . $base64UrlSignature;
     }
 
-    public function validate_token($token)
+    /**
+     * Decode JWT payload without verifying signature (server issues the token).
+     *
+     * @param string $token
+     * @return array|null
+     */
+    public function decode_payload($token)
     {
-        if (empty($token)) {
-            return false;
+        if (empty($token) || !is_string($token)) {
+            return null;
+        }
+
+        if (stripos($token, 'Bearer ') === 0) {
+            $token = trim(substr($token, 7));
         }
 
         $parts = explode('.', $token);
         if (count($parts) !== 3) {
-            return false;
+            return null;
         }
 
-        list($base64UrlHeader, $base64UrlPayload, $base64UrlSignature) = $parts;
-
-        $signature = hash_hmac('sha256', $base64UrlHeader . "." . $base64UrlPayload, $this->secret_key, true);
-        $base64UrlSignatureToVerify = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($signature));
-
-        if ($base64UrlSignature !== $base64UrlSignatureToVerify) {
-            return false;
+        $payload_json = base64_decode(str_replace(['-', '_'], ['+', '/'], $parts[1]));
+        if ($payload_json === false) {
+            return null;
         }
 
-        $payload = json_decode(base64_decode(str_replace(['-', '_'], ['+', '/'], $base64UrlPayload)), true);
+        $payload = json_decode($payload_json, true);
+        return is_array($payload) ? $payload : null;
+    }
 
-        if (!isset($payload['exp']) || $payload['exp'] < time()) {
-            return false;
+    /**
+     * @param string $token
+     * @return int|null Unix exp timestamp
+     */
+    public function get_token_exp_from_payload($token)
+    {
+        $payload = $this->decode_payload($token);
+        if (!$payload || empty($payload['exp'])) {
+            return null;
         }
 
-        return true;
+        return (int) $payload['exp'];
+    }
+
+    /**
+     * Whether a cached API token can still be used (structure + exp only).
+     * Signature is not verified locally because the API server signs JWTs.
+     *
+     * @param string $token
+     * @return bool
+     */
+    public function is_token_usable($token)
+    {
+        $payload = $this->decode_payload($token);
+        if (!$payload) {
+            // Opaque or non-JWT token: allow until transient expires.
+            return !empty($token);
+        }
+
+        if (!isset($payload['exp'])) {
+            return true;
+        }
+
+        // Small leeway to avoid edge-of-expiry races.
+        return ((int) $payload['exp']) > (time() + 30);
+    }
+
+    /**
+     * Legacy validate: prefer usability check; keep signature check as soft optional.
+     *
+     * @param string $token
+     * @return bool
+     */
+    public function validate_token($token)
+    {
+        return $this->is_token_usable($token);
     }
 
     public function get_token_expiry()

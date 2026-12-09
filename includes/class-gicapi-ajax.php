@@ -740,9 +740,10 @@ class GICAPI_Ajax
         }
 
         // Check if order has already been processed
-        $process_order = get_post_meta($order_id, '_gicapi_process_order', true);
+        $process_order = $order->get_meta('_gicapi_process_order', true);
         if ($process_order === 'yes') {
-            delete_post_meta($order_id, '_gicapi_process_order');
+            $order->delete_meta_data('_gicapi_process_order');
+            $order->save();
         }
 
         try {
@@ -798,7 +799,7 @@ class GICAPI_Ajax
         }
 
         // Check if order has been processed
-        $process_order = get_post_meta($order_id, '_gicapi_process_order', true);
+        $process_order = $order->get_meta('_gicapi_process_order', true);
         if ($process_order !== 'yes') {
             wp_send_json_error(__('Order has not been processed yet', 'gift-i-card'));
         }
@@ -845,7 +846,7 @@ class GICAPI_Ajax
         }
 
         // Check if order has been processed
-        $process_order = get_post_meta($order_id, '_gicapi_process_order', true);
+        $process_order = $order->get_meta('_gicapi_process_order', true);
         if ($process_order !== 'yes') {
             wp_send_json_error(__('Order has not been processed yet', 'gift-i-card'));
         }

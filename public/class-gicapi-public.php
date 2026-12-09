@@ -22,7 +22,7 @@ class GICAPI_Public
         $order_hook_priority = get_option('gicapi_hook_priority', 10);
 
         if ($base_url && $consumer_key && $consumer_secret) {
-            $this->api = new GICAPI_API($base_url, $consumer_key, $consumer_secret);
+            $this->api = GICAPI_API::get_instance();
         }
 
         // Initialize gift card display class
@@ -37,6 +37,8 @@ class GICAPI_Public
 
         add_action('woocommerce_order_status_changed', array($this, 'handle_order_status_change'), $order_hook_priority, 3);
         add_action('woocommerce_new_order', array($this, 'handle_order_creation'), $order_hook_priority, 1);
+        // Block / Store API checkout (HPOS-compatible order object).
+        add_action('woocommerce_store_api_checkout_order_processed', array($this, 'handle_store_api_checkout'), $order_hook_priority, 1);
 
         add_action('woocommerce_email_order_details', array($this, 'add_redeem_data_to_email'), 10, 4);
         add_action('woocommerce_order_details_after_order_table', array($this, 'add_redeem_data_to_order_details'));
@@ -110,7 +112,8 @@ class GICAPI_Public
         $gift_i_card_create_order_status = get_option('gicapi_gift_i_card_create_order_status', 'wc-pending');
         if ($this->normalize_status($new_status) == $this->normalize_status($gift_i_card_create_order_status)) {
             $process_order = $order->get_meta('_gicapi_process_order', true);
-            if ($process_order !== 'yes') {
+            $existing_orders = $order->get_meta('_gicapi_orders', true);
+            if ($process_order !== 'yes' || empty($existing_orders)) {
                 $this->process_order($order);
             }
         }
@@ -140,12 +143,49 @@ class GICAPI_Public
             return;
         }
 
+        $this->maybe_create_and_confirm_gic_orders($order);
+    }
+
+    /**
+     * Handle WooCommerce Block / Store API checkout.
+     *
+     * @param WC_Order $order
+     */
+    public function handle_store_api_checkout($order)
+    {
+        if (!$this->api) {
+            return;
+        }
+
+        $enable_order_processing = get_option('gicapi_enable', 'no');
+        if ($enable_order_processing !== 'yes') {
+            return;
+        }
+
+        if (!$order instanceof WC_Order) {
+            $order = wc_get_order($order);
+        }
+        if (!$order) {
+            return;
+        }
+
+        $this->maybe_create_and_confirm_gic_orders($order);
+    }
+
+    /**
+     * Create and/or confirm Gifticard orders based on configured WC statuses.
+     *
+     * @param WC_Order $order
+     */
+    private function maybe_create_and_confirm_gic_orders($order)
+    {
         $gift_i_card_create_order_status = get_option('gicapi_gift_i_card_create_order_status', 'wc-pending');
         $current_status = $order->get_status();
 
         if ($this->normalize_status($current_status) == $this->normalize_status($gift_i_card_create_order_status)) {
             $process_order = $order->get_meta('_gicapi_process_order', true);
-            if ($process_order !== 'yes') {
+            $existing_orders = $order->get_meta('_gicapi_orders', true);
+            if ($process_order !== 'yes' || empty($existing_orders)) {
                 $this->process_order($order);
             }
         }
@@ -154,15 +194,18 @@ class GICAPI_Public
         if ($this->normalize_status($current_status) == $this->normalize_status($gift_i_card_confirm_order_status)) {
             $process_order = $order->get_meta('_gicapi_process_order', true);
             if ($process_order === 'yes') {
-                $this->confirm_order($order_id);
+                $this->confirm_order($order->get_id());
             }
         }
     }
 
     public function process_order($order)
     {
-        // Process flag
-        $order->update_meta_data('_gicapi_process_order', 'yes');
+        // Idempotency: do not buy again if orders already exist.
+        $existing_orders = $order->get_meta('_gicapi_orders', true);
+        if ($order->get_meta('_gicapi_process_order', true) === 'yes' && !empty($existing_orders) && is_array($existing_orders)) {
+            return;
+        }
 
         // Generate a random secret for webhook
         $webhook_secret = bin2hex(random_bytes(12));
@@ -189,8 +232,9 @@ class GICAPI_Public
             $response = $this->api->buy_product($variant_sku, $item->get_quantity(), $webhook_url);
 
             if (!$response) {
+                $error_detail = $this->api->get_last_error_message();
                 $order->add_order_note(
-                    __('Failed to create Gift-i-Card order', 'gift-i-card'),
+                    __('Failed to create Gift-i-Card order', 'gift-i-card') . ($error_detail ? ' (' . $error_detail . ')' : '')
                 );
                 $failed_items[] = $item->get_id();
                 continue;
@@ -199,7 +243,7 @@ class GICAPI_Public
             // Validate that the response contains a valid order_id
             if (empty($response['order_id'])) {
                 $order->add_order_note(
-                    __('Gift-i-Card API returned empty order_id', 'gift-i-card'),
+                    __('Gift-i-Card API returned empty order_id', 'gift-i-card')
                 );
                 $failed_items[] = $item->get_id();
                 continue;
@@ -213,11 +257,11 @@ class GICAPI_Public
 
             $orders[] = array(
                 'order_id' => $response['order_id'],
-                'status' => $response['status'],
-                'price' => $response['price'],
-                'total' => $response['total'],
-                'currency' => $response['currency'],
-                'expires_at' => $response['expires_at'],
+                'status' => isset($response['status']) ? $response['status'] : 'pending',
+                'price' => isset($response['price']) ? $response['price'] : '',
+                'total' => isset($response['total']) ? $response['total'] : '',
+                'currency' => isset($response['currency']) ? $response['currency'] : '',
+                'expires_at' => GICAPI_Order_Manager::normalize_expiration($response),
                 'item_id' => $item->get_id(),
                 'product_id' => $product_id,
                 'variation_id' => $variation_id,
@@ -226,6 +270,8 @@ class GICAPI_Public
             );
         }
 
+        // Mark processed after attempting mapped items (idempotent on next hooks).
+        $order->update_meta_data('_gicapi_process_order', 'yes');
         $order->update_meta_data('_gicapi_orders', $orders);
         $order->update_meta_data('_gicapi_created_failed_items', $failed_items);
         $order->save();
@@ -248,8 +294,9 @@ class GICAPI_Public
             $response = $this->api->confirm_order($order_data['order_id']);
 
             if (!$response) {
+                $error_detail = $this->api->get_last_error_message();
                 $order->add_order_note(
-                    __('Failed to confirm Gift-i-Card order', 'gift-i-card'),
+                    __('Failed to confirm Gift-i-Card order', 'gift-i-card') . ($error_detail ? ' (' . $error_detail . ')' : '')
                 );
                 $failed_items[] = $order_data['item_id'];
                 continue;
@@ -258,10 +305,12 @@ class GICAPI_Public
             $order->add_order_note(sprintf(
                 /* translators: %s: Gift-i-Card order ID */
                 __('Gift-i-Card order confirmed: %s', 'gift-i-card'),
-                $response['order_id']
+                isset($response['order_id']) ? $response['order_id'] : $order_data['order_id']
             ));
 
-            $orders[$key]['status'] = $response['status'];
+            if (isset($response['status'])) {
+                $orders[$key]['status'] = $response['status'];
+            }
         }
 
         $order->update_meta_data('_gicapi_orders', $orders);

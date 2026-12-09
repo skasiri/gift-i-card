@@ -10,6 +10,25 @@ if (!defined('ABSPATH')) {
 class GICAPI_Gift_Card_Display
 {
     /**
+     * Normalize redeem_data aliases for display (name/variation_sku, etc.).
+     *
+     * @param array $gic_order
+     * @return array
+     */
+    private function prepare_gic_order_for_display($gic_order)
+    {
+        if (!is_array($gic_order)) {
+            return array();
+        }
+
+        if (!empty($gic_order['redeem_data'])) {
+            $gic_order['redeem_data'] = GICAPI_Order_Manager::normalize_redeem_data($gic_order['redeem_data']);
+        }
+
+        return $gic_order;
+    }
+
+    /**
      * Display gift card information for a specific order item
      * 
      * @param int $item_id The order item ID
@@ -41,7 +60,7 @@ class GICAPI_Gift_Card_Display
         if (!empty($gicapi_orders) && is_array($gicapi_orders)) {
             foreach ($gicapi_orders as $gic_order) {
                 if (isset($gic_order['item_id']) && $gic_order['item_id'] == $item_id) {
-                    $item_gift_orders[] = $gic_order;
+                    $item_gift_orders[] = $this->prepare_gic_order_for_display($gic_order);
                 }
             }
         }
@@ -235,14 +254,17 @@ class GICAPI_Gift_Card_Display
             return;
         }
 
-        // Check if there are any gift card orders with redemption data
+        // Normalize redeem aliases then check for displayable fields.
+        $normalized_orders = array();
         $has_redemption_data = false;
         foreach ($gicapi_orders as $gic_order) {
+            $gic_order = $this->prepare_gic_order_for_display($gic_order);
+            $normalized_orders[] = $gic_order;
             if (isset($gic_order['redeem_data']) && is_array($gic_order['redeem_data']) && !empty($gic_order['redeem_data'])) {
                 $has_redemption_data = true;
-                break;
             }
         }
+        $gicapi_orders = $normalized_orders;
 
         if (!$has_redemption_data) {
             return;
@@ -352,13 +374,16 @@ class GICAPI_Gift_Card_Display
             return;
         }
 
+        $normalized_orders = array();
         $has_redeem_data = false;
         foreach ($gicapi_orders as $gic_order) {
+            $gic_order = $this->prepare_gic_order_for_display($gic_order);
+            $normalized_orders[] = $gic_order;
             if (isset($gic_order['redeem_data']) && !empty($gic_order['redeem_data'])) {
                 $has_redeem_data = true;
-                break;
             }
         }
+        $gicapi_orders = $normalized_orders;
 
         if (!$has_redeem_data) {
             return;
@@ -446,13 +471,16 @@ class GICAPI_Gift_Card_Display
             return;
         }
 
+        $normalized_orders = array();
         $has_redeem_data = false;
         foreach ($gicapi_orders as $gic_order) {
+            $gic_order = $this->prepare_gic_order_for_display($gic_order);
+            $normalized_orders[] = $gic_order;
             if (isset($gic_order['redeem_data']) && !empty($gic_order['redeem_data'])) {
                 $has_redeem_data = true;
-                break;
             }
         }
+        $gicapi_orders = $normalized_orders;
 
         if (!$has_redeem_data) {
             return;

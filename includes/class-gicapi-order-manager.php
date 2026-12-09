@@ -70,14 +70,15 @@ class GICAPI_Order_Manager
             }
 
             // Get updated data based on source
-            if ($source === 'webhook' && $gic_order_data && $gic_order['order_id'] === $gic_order_data['order_id']) {
+            if ($source === 'webhook' && $gic_order_data && (string) $gic_order['order_id'] === (string) $gic_order_data['order_id']) {
                 // Use webhook data directly
                 $api_response = $gic_order_data;
             } else {
                 // Get data from API (for cron and manual updates)
                 $api_response = $this->api->get_order($gic_order['order_id']);
                 if (!$api_response) {
-                    $errors[] = "Failed to get order status for {$gic_order['order_id']}";
+                    $error_detail = $this->api->get_last_error_message();
+                    $errors[] = "Failed to get order status for {$gic_order['order_id']}" . ($error_detail ? " ({$error_detail})" : '');
                     continue;
                 }
             }
@@ -121,6 +122,94 @@ class GICAPI_Order_Manager
     }
 
     /**
+     * Normalize expiration from API (expiration_time preferred, expires_at fallback).
+     *
+     * @param array $api_response
+     * @return mixed|null
+     */
+    public static function normalize_expiration($api_response)
+    {
+        if (!is_array($api_response)) {
+            return null;
+        }
+
+        if (isset($api_response['expiration_time']) && $api_response['expiration_time'] !== '') {
+            return $api_response['expiration_time'];
+        }
+
+        if (isset($api_response['expires_at']) && $api_response['expires_at'] !== '') {
+            return $api_response['expires_at'];
+        }
+
+        return null;
+    }
+
+    /**
+     * Normalize a single redeem_data item (support webhook aliases).
+     *
+     * @param array $item
+     * @return array
+     */
+    public static function normalize_redeem_item($item)
+    {
+        if (!is_array($item)) {
+            return array();
+        }
+
+        if (empty($item['variant']) && !empty($item['name'])) {
+            $item['variant'] = $item['name'];
+        }
+
+        if (empty($item['variant_sku']) && !empty($item['variation_sku'])) {
+            $item['variant_sku'] = $item['variation_sku'];
+        }
+
+        return $item;
+    }
+
+    /**
+     * Normalize redeem_data list from API/webhook payload.
+     *
+     * @param mixed $redeem_data
+     * @return array
+     */
+    public static function normalize_redeem_data($redeem_data)
+    {
+        if (empty($redeem_data)) {
+            return array();
+        }
+
+        // Single object instead of list.
+        if (
+            is_array($redeem_data)
+            && !isset($redeem_data[0])
+            && (
+                isset($redeem_data['license_key'])
+                || isset($redeem_data['variant'])
+                || isset($redeem_data['name'])
+                || isset($redeem_data['redeem_link'])
+                || isset($redeem_data['variation_sku'])
+            )
+        ) {
+            $redeem_data = array($redeem_data);
+        }
+
+        if (!is_array($redeem_data)) {
+            return array();
+        }
+
+        $normalized = array();
+        foreach ($redeem_data as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $normalized[] = self::normalize_redeem_item($item);
+        }
+
+        return $normalized;
+    }
+
+    /**
      * Update order fields with API response data
      * 
      * @param array &$gic_order Reference to Gift-i-Card order array
@@ -130,11 +219,16 @@ class GICAPI_Order_Manager
     {
         // Add redeem data if order is completed
         if ($gic_order['status'] === 'completed' && isset($api_response['redeem_data'])) {
-            $gic_order['redeem_data'] = $api_response['redeem_data'];
+            $gic_order['redeem_data'] = self::normalize_redeem_data($api_response['redeem_data']);
+        }
+
+        $expiration = self::normalize_expiration($api_response);
+        if ($expiration !== null) {
+            $gic_order['expires_at'] = $expiration;
         }
 
         // Update other fields if available
-        $fields_to_update = array('total', 'currency', 'completed_at', 'expires_at', 'price');
+        $fields_to_update = array('total', 'currency', 'completed_at', 'price');
         foreach ($fields_to_update as $field) {
             if (isset($api_response[$field])) {
                 $gic_order[$field] = $api_response[$field];
@@ -256,55 +350,56 @@ class GICAPI_Order_Manager
     }
 
     /**
-     * Get all WooCommerce orders that have Gift-i-Card orders in pending or processing status
-     * 
+     * Get all WooCommerce orders that have Gift-i-Card orders in pending or processing status.
+     * HPOS-safe via wc_get_orders + order CRUD meta.
+     *
      * @return array Array of WooCommerce order IDs
      */
     public function get_processing_orders()
     {
-        global $wpdb;
+        if (!function_exists('wc_get_orders')) {
+            return array();
+        }
 
-        // Get orders that have Gift-i-Card orders stored
-        $order_ids = $wpdb->get_col($wpdb->prepare("
-            SELECT DISTINCT post_id 
-            FROM {$wpdb->postmeta} 
-            WHERE meta_key = %s 
-            AND meta_value != ''
-        ", '_gicapi_orders'));
+        $orders = wc_get_orders(array(
+            'limit' => -1,
+            'return' => 'ids',
+            'type' => 'shop_order',
+            'status' => array_keys(wc_get_order_statuses()),
+            'meta_query' => array(
+                array(
+                    'key' => '_gicapi_orders',
+                    'compare' => 'EXISTS',
+                ),
+            ),
+        ));
 
-        if (empty($order_ids)) {
+        if (empty($orders) || !is_array($orders)) {
             return array();
         }
 
         $active_orders = array();
 
-        foreach ($order_ids as $order_id) {
+        foreach ($orders as $order_id) {
             $order = wc_get_order($order_id);
             if (!$order) {
                 continue;
             }
 
-            $gicapi_orders = get_post_meta($order_id, '_gicapi_orders', true);
+            $gicapi_orders = $order->get_meta('_gicapi_orders', true);
             if (empty($gicapi_orders) || !is_array($gicapi_orders)) {
                 continue;
             }
 
-            // Check if any Gift-i-Card orders are in pending or processing status
-            $has_active_status = false;
             foreach ($gicapi_orders as $gic_order) {
-                // Skip orders with empty order_id
                 if (empty($gic_order['order_id'])) {
                     continue;
                 }
 
-                if (isset($gic_order['status']) && in_array($gic_order['status'], array('pending', 'processing'))) {
-                    $has_active_status = true;
+                if (isset($gic_order['status']) && in_array($gic_order['status'], array('pending', 'processing'), true)) {
+                    $active_orders[] = $order->get_id();
                     break;
                 }
-            }
-
-            if ($has_active_status) {
-                $active_orders[] = $order_id;
             }
         }
 
@@ -312,8 +407,9 @@ class GICAPI_Order_Manager
     }
 
     /**
-     * Find WooCommerce orders that contain a specific Gift-i-Card order ID
-     * 
+     * Find WooCommerce orders that contain a specific Gift-i-Card order ID.
+     * Uses a broad LIKE query then exact match on deserialized meta (HPOS-safe tables).
+     *
      * @param string $gic_order_id Gift-i-Card order ID
      * @return array Array of WooCommerce order IDs
      */
@@ -321,30 +417,60 @@ class GICAPI_Order_Manager
     {
         global $wpdb;
 
+        $gic_order_id = (string) $gic_order_id;
+        if ($gic_order_id === '') {
+            return array();
+        }
+
         // Check if HPOS is enabled
         if (
             class_exists('\Automattic\WooCommerce\Utilities\OrderUtil') &&
             \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled()
         ) {
-
-            // Use HPOS tables
-            $order_ids = $wpdb->get_col($wpdb->prepare("
-                SELECT DISTINCT order_id 
+            $candidate_ids = $wpdb->get_col($wpdb->prepare(
+                "SELECT DISTINCT order_id 
                 FROM {$wpdb->prefix}wc_orders_meta 
                 WHERE meta_key = %s 
-                AND meta_value LIKE %s
-            ", '_gicapi_orders', '%' . $wpdb->esc_like($gic_order_id) . '%'));
+                AND meta_value LIKE %s",
+                '_gicapi_orders',
+                '%' . $wpdb->esc_like($gic_order_id) . '%'
+            ));
         } else {
-            // Use legacy post tables
-            $order_ids = $wpdb->get_col($wpdb->prepare("
-                SELECT DISTINCT post_id 
+            $candidate_ids = $wpdb->get_col($wpdb->prepare(
+                "SELECT DISTINCT post_id 
                 FROM {$wpdb->postmeta} 
                 WHERE meta_key = %s 
-                AND meta_value LIKE %s
-            ", '_gicapi_orders', '%' . $wpdb->esc_like($gic_order_id) . '%'));
+                AND meta_value LIKE %s",
+                '_gicapi_orders',
+                '%' . $wpdb->esc_like($gic_order_id) . '%'
+            ));
         }
 
-        return $order_ids;
+        if (empty($candidate_ids)) {
+            return array();
+        }
+
+        $matched = array();
+        foreach ($candidate_ids as $wc_order_id) {
+            $order = wc_get_order($wc_order_id);
+            if (!$order) {
+                continue;
+            }
+
+            $gicapi_orders = $order->get_meta('_gicapi_orders', true);
+            if (empty($gicapi_orders) || !is_array($gicapi_orders)) {
+                continue;
+            }
+
+            foreach ($gicapi_orders as $gic_order) {
+                if (!empty($gic_order['order_id']) && (string) $gic_order['order_id'] === $gic_order_id) {
+                    $matched[] = $order->get_id();
+                    break;
+                }
+            }
+        }
+
+        return $matched;
     }
 
     /**

@@ -4,7 +4,7 @@
  * Plugin Name: Gift-i-Card
  * Plugin URI: http://github.com/skasiri/gift-i-card
  * Description: A plugin to integrate WooCommerce with a gift card service
- * Version: 1.2.9
+ * Version: 1.3.0
  * Author: Saeid Kasiri
  * Author URI: https://gifticard.ir
  * License: GPLv2 or later
@@ -12,10 +12,10 @@
  * Text Domain: gift-i-card
  * Domain Path: /languages
  * Requires at least: 5.2
- * Tested up to: 6.9
- * Requires PHP: 7.0
+ * Tested up to: 7.2
+ * Requires PHP: 7.4
  * WC requires at least: 5.0
- * WC tested up to: 10.4.3
+ * WC tested up to: 11.3.1
  * Woo: 12345:342928dfsfhsf2349842374wdf4234sfd
  */
 
@@ -24,7 +24,7 @@ if (!defined('ABSPATH')) {
 }
 
 if (!defined('GICAPI_VERSION')) {
-    define('GICAPI_VERSION', '1.2.9');
+    define('GICAPI_VERSION', '1.3.0');
 }
 
 if (!defined('GICAPI_PLUGIN_DIR')) {
@@ -169,5 +169,6 @@ add_action('admin_enqueue_scripts', 'gicapi_enqueue_copy_script');
 add_action('before_woocommerce_init', function () {
     if (class_exists(\Automattic\WooCommerce\Utilities\FeaturesUtil::class)) {
         \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__, true);
+        \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('cart_checkout_blocks', __FILE__, true);
     }
 });
