@@ -32,7 +32,6 @@ $categories = array_slice($categories, $offset, $per_page);
     <table class="wp-list-table widefat fixed striped table-view-list posts">
         <thead>
             <tr>
-                <th scope="col" class="manage-column column-thumbnail"><?php esc_html_e('Thumbnail', 'gift-i-card'); ?></th>
                 <th scope="col" class="manage-column column-title column-primary"><?php esc_html_e('Name', 'gift-i-card'); ?></th>
                 <th scope="col" class="manage-column"><?php esc_html_e('SKU', 'gift-i-card'); ?></th>
                 <th scope="col" class="manage-column"><?php esc_html_e('Product Count', 'gift-i-card'); ?></th>
@@ -47,7 +46,6 @@ $categories = array_slice($categories, $offset, $per_page);
                     $category_name = $category['name'];
                     $category_sku = $category['sku'];
                     $category_count = $category['count'];
-                    $category_thumbnail = isset($category['thumbnail']) ? $category['thumbnail'] : '';
 
                     // Count mapped products for this category (unique product_sku identifiers)
                     $mapped_products_count = 0;
@@ -121,11 +119,6 @@ $categories = array_slice($categories, $offset, $per_page);
                     $products_page_url = add_query_arg(array('category' => $category_sku), admin_url('admin.php?page=' . $plugin_name . '-products'));
             ?>
                     <tr>
-                        <td class="column-thumbnail">
-                            <?php if ($category_thumbnail) : ?>
-                                <img src="<?php echo esc_url($category_thumbnail); ?>" alt="<?php echo esc_attr($category_name); ?>" style="max-width: 50px; height: auto;">
-                            <?php endif; ?>
-                        </td>
                         <td class="column-title column-primary">
                             <strong>
                                 <a href="<?php echo esc_url($products_page_url); ?>" class="row-title">
@@ -143,13 +136,12 @@ $categories = array_slice($categories, $offset, $per_page);
             else :
                 ?>
                 <tr>
-                    <td colspan="6"><?php esc_html_e('No categories found.', 'gift-i-card'); ?></td>
+                    <td colspan="5"><?php esc_html_e('No categories found.', 'gift-i-card'); ?></td>
                 </tr>
             <?php endif; ?>
         </tbody>
         <tfoot>
             <tr>
-                <th scope="col" class="manage-column column-thumbnail"><?php esc_html_e('Thumbnail', 'gift-i-card'); ?></th>
                 <th scope="col" class="manage-column column-title column-primary"><?php esc_html_e('Name', 'gift-i-card'); ?></th>
                 <th scope="col" class="manage-column"><?php esc_html_e('SKU', 'gift-i-card'); ?></th>
                 <th scope="col" class="manage-column"><?php esc_html_e('Product Count', 'gift-i-card'); ?></th>

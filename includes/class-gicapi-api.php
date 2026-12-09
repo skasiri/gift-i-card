@@ -381,6 +381,28 @@ class GICAPI_API
         return $decoded;
     }
 
+    /**
+     * Resolve catalog image URL from an API item.
+     * New API uses image_url; legacy responses may still send thumbnail_url / thumbnail.
+     *
+     * @param array $item Category, product, or variant payload.
+     * @return string Empty string when no image is available.
+     */
+    public static function get_catalog_image_url($item)
+    {
+        if (!is_array($item)) {
+            return '';
+        }
+
+        foreach (array('image_url', 'thumbnail_url', 'thumbnail') as $key) {
+            if (!empty($item[$key]) && is_string($item[$key])) {
+                return $item[$key];
+            }
+        }
+
+        return '';
+    }
+
     public function get_balance()
     {
         return $this->make_request('/auth/status');

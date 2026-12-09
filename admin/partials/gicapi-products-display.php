@@ -76,7 +76,8 @@ if (!is_wp_error($categories)) {
             foreach ($products as $product) :
                 $product_name = $product['name'];
                 $product_sku = $product['sku'];
-                $product_image_url = isset($product['image_url']) ? $product['image_url'] : '';
+                // API 1.6+: image_url. Legacy: thumbnail_url / thumbnail (may be absent).
+                $product_image_url = GICAPI_API::get_catalog_image_url($product);
                 $product_variant_count = isset($product['variant_count']) ? $product['variant_count'] : 0;
 
                 // Count mapped products for this product
