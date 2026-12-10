@@ -6,7 +6,7 @@ Tested up to: 7.2
 Requires PHP: 7.4
 WC requires at least: 5.0
 WC tested up to: 11.3.1
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -80,6 +80,10 @@ Gift-i-Card seamlessly connects WooCommerce with the Gifticard.ir service, enabl
 4. Map your WooCommerce products to Gift-i-Card variants as needed.
 
 == Changelog ==
+= 1.3.1 =
+* Removed Image/Thumbnail columns from category and product admin tables (API no longer provides catalog images)
+* Fixed variants page breadcrumb so the category link no longer keeps product/paged query args
+
 = 1.3.0 =
 * Compatible with Gifticard API 1.6.x (`expiration_time`, catalog visibility, error codes)
 * Fixed HPOS support for processing-order cron (`wc_get_orders` + order meta CRUD)

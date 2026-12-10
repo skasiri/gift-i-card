@@ -97,6 +97,11 @@ Gift-i-Card integrates WooCommerce with the Gifticard.ir service for internation
 
 ## Changelog
 
+### 1.3.1
+
+- Removed Image/Thumbnail columns from category and product admin tables (API no longer provides catalog images)
+- Fixed variants page breadcrumb so the category link no longer keeps product/paged query args
+
 ### 1.3.0
 
 - Compatible with Gifticard API 1.6.x (`expiration_time`, catalog visibility, error codes)

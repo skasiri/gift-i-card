@@ -31,7 +31,14 @@ if (!is_wp_error($categories)) {
     }
 }
 
-$products_page_url = add_query_arg(array('page' => $plugin_name . '-products', 'category' => $category_sku));
+// Build from admin.php so current product/paged query args are not kept in the breadcrumb.
+$products_page_url = add_query_arg(
+    array(
+        'page' => $plugin_name . '-products',
+        'category' => $category_sku,
+    ),
+    admin_url('admin.php')
+);
 $categories_page_url = admin_url('admin.php?page=' . $plugin_name . '-products');
 
 // Get variants from API first (needed for fallback)

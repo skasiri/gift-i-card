@@ -102,7 +102,14 @@ if (!is_wp_error($categories)) {
                 $mapped_products_count = $query->found_posts;
                 wp_reset_postdata();
 
-                $variants_page_url = add_query_arg(array('page' => $plugin_name . '-products', 'category' => $category_sku, 'product' => $product_sku));
+                $variants_page_url = add_query_arg(
+                    array(
+                        'page' => $plugin_name . '-products',
+                        'category' => $category_sku,
+                        'product' => $product_sku,
+                    ),
+                    admin_url('admin.php')
+                );
             ?>
                 <tr>
                     <td class="column-title column-primary">
@@ -138,7 +145,14 @@ if (!is_wp_error($categories)) {
                 <span class="pagination-links">
                     <?php
                     echo wp_kses_post(paginate_links(array(
-                        'base' => add_query_arg(array('page' => $plugin_name . '-products', 'category' => $category_sku, 'paged' => '%#%')),
+                        'base' => add_query_arg(
+                            array(
+                                'page' => $plugin_name . '-products',
+                                'category' => $category_sku,
+                                'paged' => '%#%',
+                            ),
+                            admin_url('admin.php')
+                        ),
                         'format' => '',
                         'prev_text' => esc_html__('&laquo;', 'gift-i-card'),
                         'next_text' => esc_html__('&raquo;', 'gift-i-card'),
