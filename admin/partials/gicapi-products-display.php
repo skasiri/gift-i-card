@@ -64,7 +64,6 @@ if (!is_wp_error($categories)) {
     <table class="wp-list-table widefat fixed striped table-view-list posts">
         <thead>
             <tr>
-                <th scope="col" class="manage-column column-thumbnail"><?php esc_html_e('Image', 'gift-i-card'); ?></th>
                 <th scope="col" class="manage-column column-title column-primary"><?php esc_html_e('Name', 'gift-i-card'); ?></th>
                 <th scope="col" class="manage-column"><?php esc_html_e('SKU', 'gift-i-card'); ?></th>
                 <th scope="col" class="manage-column"><?php esc_html_e('Variant Count', 'gift-i-card'); ?></th>
@@ -76,8 +75,6 @@ if (!is_wp_error($categories)) {
             foreach ($products as $product) :
                 $product_name = $product['name'];
                 $product_sku = $product['sku'];
-                // API 1.6+: image_url. Legacy: thumbnail_url / thumbnail (may be absent).
-                $product_image_url = GICAPI_API::get_catalog_image_url($product);
                 $product_variant_count = isset($product['variant_count']) ? $product['variant_count'] : 0;
 
                 // Count mapped products for this product
@@ -108,11 +105,6 @@ if (!is_wp_error($categories)) {
                 $variants_page_url = add_query_arg(array('page' => $plugin_name . '-products', 'category' => $category_sku, 'product' => $product_sku));
             ?>
                 <tr>
-                    <td class="column-thumbnail">
-                        <?php if ($product_image_url) : ?>
-                            <img src="<?php echo esc_url($product_image_url); ?>" alt="<?php echo esc_attr($product_name); ?>" style="max-width: 50px; height: auto;">
-                        <?php endif; ?>
-                    </td>
                     <td class="column-title column-primary">
                         <strong>
                             <a href="<?php echo esc_url($variants_page_url); ?>" class="row-title">
@@ -128,7 +120,6 @@ if (!is_wp_error($categories)) {
         </tbody>
         <tfoot>
             <tr>
-                <th scope="col" class="manage-column column-thumbnail"><?php esc_html_e('Image', 'gift-i-card'); ?></th>
                 <th scope="col" class="manage-column column-title column-primary"><?php esc_html_e('Name', 'gift-i-card'); ?></th>
                 <th scope="col" class="manage-column"><?php esc_html_e('SKU', 'gift-i-card'); ?></th>
                 <th scope="col" class="manage-column"><?php esc_html_e('Variant Count', 'gift-i-card'); ?></th>
